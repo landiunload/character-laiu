@@ -19,6 +19,17 @@ window.charlaiuInterop = {
     URL.revokeObjectURL(downloadUrl);
   },
 
+  /**
+   * Читает сразу несколько ключей localStorage. Само чтение дёшево, дорог переход
+   * через границу WebAssembly: загрузка анкет по одной стоила одного перехода на
+   * каждого героя, то есть цена холодного старта росла вместе с их числом.
+   * @param {string[]} storageKeys ключи в нужном порядке
+   * @returns {(string|null)[]} значения в том же порядке
+   */
+  readManyItems(storageKeys) {
+    return storageKeys.map(storageKey => localStorage.getItem(storageKey));
+  },
+
   /** Применяет тему оформления к документу и запоминает выбор. */
   applyTheme(themeName) {
     document.documentElement.dataset.theme = themeName;

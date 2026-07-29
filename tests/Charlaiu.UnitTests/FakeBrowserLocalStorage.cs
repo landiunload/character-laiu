@@ -17,6 +17,12 @@ internal sealed class FakeBrowserLocalStorage : IJSRuntime
     /// </summary>
     public int WriteOperationCount { get; private set; }
 
+    /// <summary>
+    /// Счётчик обращений к браузеру на чтение. Переход через границу WebAssembly
+    /// дороже самого чтения, поэтому загрузка не должна расти по числу героев.
+    /// </summary>
+    public int ReadOperationCount { get; private set; }
+
     /// <summary>Текущее содержимое хранилища.</summary>
     public IReadOnlyDictionary<string, string> StoredItems => _storedItems;
 
@@ -39,8 +45,20 @@ internal sealed class FakeBrowserLocalStorage : IJSRuntime
         switch (identifier)
         {
             case "localStorage.getItem":
+                ++ReadOperationCount;
                 _storedItems.TryGetValue((string)callArguments[0]!, out var storedValue);
                 return (TValue)(object?)storedValue!;
+
+            case "charlaiuInterop.readManyItems":
+                ++ReadOperationCount;
+                var requestedKeys = (string[])callArguments[0]!;
+                var readValues = new string?[requestedKeys.Length];
+                for (var keyIndex = 0; keyIndex < requestedKeys.Length; keyIndex++)
+                {
+                    _storedItems.TryGetValue(requestedKeys[keyIndex], out var readValue);
+                    readValues[keyIndex] = readValue;
+                }
+                return (TValue)(object)readValues;
 
             case "localStorage.setItem":
                 _storedItems[(string)callArguments[0]!] = (string)callArguments[1]!;

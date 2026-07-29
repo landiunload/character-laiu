@@ -38,10 +38,22 @@ public sealed class BrowserLocalStorageCharacterProfileRepository(IJSRuntime jav
             return await MigrateFromLegacyFormatAsync();
         }
 
-        var loadedProfiles = new List<CharacterProfile>(profileIdentifiers.Count);
-        foreach (var profileIdentifier in profileIdentifiers)
+        // Все анкеты забираются одним обращением к браузеру: чтение из localStorage
+        // дёшево, дорог переход через границу WebAssembly, а по одной их выходило
+        // столько же, сколько героев
+        var storageKeys = new string[profileIdentifiers.Count];
+        for (var keyIndex = 0; keyIndex < profileIdentifiers.Count; keyIndex++)
         {
-            if (await ReadProfileAsync(profileIdentifier) is { } loadedProfile)
+            storageKeys[keyIndex] = StorageKeyOf(profileIdentifiers[keyIndex]);
+        }
+
+        var storedProfileJsons = await javascriptRuntime.InvokeAsync<string?[]>(
+            "charlaiuInterop.readManyItems", [storageKeys]);
+
+        var loadedProfiles = new List<CharacterProfile>(profileIdentifiers.Count);
+        foreach (var storedProfileJson in storedProfileJsons)
+        {
+            if (ParseProfile(storedProfileJson) is { } loadedProfile)
             {
                 loadedProfiles.Add(loadedProfile);
             }
@@ -149,11 +161,8 @@ public sealed class BrowserLocalStorageCharacterProfileRepository(IJSRuntime jav
         await javascriptRuntime.InvokeVoidAsync("localStorage.setItem", IndexStorageKey, indexJson);
     }
 
-    private async Task<CharacterProfile?> ReadProfileAsync(Guid profileIdentifier)
+    private static CharacterProfile? ParseProfile(string? profileJson)
     {
-        var profileJson = await javascriptRuntime.InvokeAsync<string?>(
-            "localStorage.getItem", StorageKeyOf(profileIdentifier));
-
         if (string.IsNullOrWhiteSpace(profileJson))
         {
             return null;

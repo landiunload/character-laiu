@@ -74,6 +74,25 @@ public sealed class BrowserLocalStorageCharacterProfileRepositoryTests
     }
 
     [Fact]
+    public async Task LoadAllProfilesAsync_ЧислоОбращенийКБраузеруНеЗависитОтЧислаГероев()
+    {
+        // Холодный старт читал по одной анкете за обращение, и переходы через
+        // границу WebAssembly складывались в задержку, растущую по числу героев.
+        // Теперь обращений всегда два: указатель и пакетное чтение всех анкет.
+        for (var profileNumber = 0; profileNumber < 20; profileNumber++)
+        {
+            await _repositoryUnderTest.SaveProfileAsync(
+                DefaultQuestionnaireSchemaFactory.CreateCharacterProfile($"Герой {profileNumber}"));
+        }
+
+        var readsBeforeLoad = _browserStorage.ReadOperationCount;
+        var loadedProfiles = await _repositoryUnderTest.LoadAllProfilesAsync();
+
+        Assert.Equal(20, loadedProfiles.Count);
+        Assert.Equal(2, _browserStorage.ReadOperationCount - readsBeforeLoad);
+    }
+
+    [Fact]
     public async Task RemoveProfileAsync_УбираетИАнкетуИЗаписьВУказателе()
     {
         var keptProfile = DefaultQuestionnaireSchemaFactory.CreateCharacterProfile("Мири");
