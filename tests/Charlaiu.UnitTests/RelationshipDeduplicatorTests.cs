@@ -11,12 +11,12 @@ public sealed class RelationshipDeduplicatorTests
 
     private static CharacterRelationship CreateRelationship(
         Guid first, Guid second, string label, bool oneDirectional) => new()
-    {
-        FirstCharacterIdentifier = first,
-        SecondCharacterIdentifier = second,
-        Label = label,
-        IsOneDirectional = oneDirectional
-    };
+        {
+            FirstCharacterIdentifier = first,
+            SecondCharacterIdentifier = second,
+            Label = label,
+            IsOneDirectional = oneDirectional
+        };
 
     [Fact]
     public void Deduplicate_ДвеВстречныеОдносторонние_СливаютсяВОднуДвустороннюю()

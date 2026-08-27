@@ -122,7 +122,14 @@ window.charlaiuGraph = (() => {
     return foundEdgeId;
   }
 
-  function wakeSimulation() { simulationIsAsleep = false; }
+  function wakeSimulation() {
+    simulationIsAsleep = false;
+    // В покое requestAnimationFrame не запланирован вообще. Первый внешний
+    // стимул запускает цикл снова, но повторные события не создают второй цикл.
+    if (canvasElement && animationFrameHandle === 0) {
+      animationFrameHandle = requestAnimationFrame(animationLoop);
+    }
+  }
 
   // ----- Геометрия рёбер (общая для физики, отрисовки и попадания курсора) -----
 
@@ -472,10 +479,16 @@ window.charlaiuGraph = (() => {
   }
 
   function animationLoop() {
-    animationFrameHandle = requestAnimationFrame(animationLoop);
+    animationFrameHandle = 0;
+    if (simulationIsAsleep || !canvasElement) {
+      return;
+    }
+
+    applySimulationStep();
+    drawFrame();
+
     if (!simulationIsAsleep) {
-      applySimulationStep();
-      drawFrame();
+      animationFrameHandle = requestAnimationFrame(animationLoop);
     }
   }
 
@@ -661,7 +674,6 @@ window.charlaiuGraph = (() => {
       document.addEventListener("pointermove", handleListPointerMove);
       document.addEventListener("pointerup", handleListPointerUp);
 
-      animationLoop();
     },
 
     /**

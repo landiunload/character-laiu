@@ -1,15 +1,14 @@
 // Небольшая обёртка над возможностями браузера, недоступными из C# напрямую
 window.charlaiuInterop = {
   /**
-   * Скачивает файл: содержимое приходит из C# в виде base64.
+   * Скачивает файл: содержимое приходит из C# потоково, без раздувания base64.
    * @param {string} fileName     имя сохраняемого файла
    * @param {string} contentType  MIME-тип содержимого
-   * @param {string} contentAsBase64 содержимое в base64 (UTF-8)
+   * @param {{arrayBuffer: function(): Promise<ArrayBuffer>}} contentStreamReference поток из .NET
    */
-  downloadFile(fileName, contentType, contentAsBase64) {
-    const binaryString = atob(contentAsBase64);
-    const contentBytes = Uint8Array.from(binaryString, character => character.charCodeAt(0));
-    const downloadUrl = URL.createObjectURL(new Blob([contentBytes], { type: contentType }));
+  async downloadFile(fileName, contentType, contentStreamReference) {
+    const contentBuffer = await contentStreamReference.arrayBuffer();
+    const downloadUrl = URL.createObjectURL(new Blob([contentBuffer], { type: contentType }));
 
     const downloadLink = document.createElement("a");
     downloadLink.href = downloadUrl;

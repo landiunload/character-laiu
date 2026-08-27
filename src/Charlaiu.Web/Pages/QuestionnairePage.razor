@@ -339,9 +339,17 @@
     /// <summary>Загружает героев, связи и заготовки; объединяет дубликаты связей.</summary>
     protected override async Task OnInitializedAsync()
     {
-        _allCharacterProfiles = await CharacterProfileRepository.LoadAllProfilesAsync();
-        _allRelationships = await CharacterRelationshipRepository.LoadAllRelationshipsAsync();
-        _relationshipPresets = await PresetRepository.LoadAllPresetsAsync();
+        // Независимые обращения к localStorage запускаются вместе, чтобы холодный
+        // старт не складывал задержки четырёх переходов через границу WebAssembly.
+        var profilesTask = CharacterProfileRepository.LoadAllProfilesAsync();
+        var relationshipsTask = CharacterRelationshipRepository.LoadAllRelationshipsAsync();
+        var presetsTask = PresetRepository.LoadAllPresetsAsync();
+        var themeTask = JavascriptRuntime.InvokeAsync<string>("charlaiuInterop.readSavedTheme").AsTask();
+
+        await Task.WhenAll(profilesTask, relationshipsTask, presetsTask, themeTask);
+        _allCharacterProfiles = await profilesTask;
+        _allRelationships = await relationshipsTask;
+        _relationshipPresets = await presetsTask;
         _selectedCharacterProfile = _allCharacterProfiles.FirstOrDefault();
         _newRelationshipPresetName = _relationshipPresets.FirstOrDefault()?.Name ?? string.Empty;
 
@@ -351,7 +359,7 @@
             await CharacterRelationshipRepository.SaveAllRelationshipsAsync(_allRelationships);
         }
 
-        var savedThemeName = await JavascriptRuntime.InvokeAsync<string>("charlaiuInterop.readSavedTheme");
+        var savedThemeName = await themeTask;
         _currentThemeName = string.IsNullOrWhiteSpace(savedThemeName) ? "light" : savedThemeName;
     }
 
@@ -904,20 +912,25 @@
     {
         const long maximumImportFileSizeBytes = 5 * 1024 * 1024;
 
+        if (fileChangeEventArgs.File.Size > maximumImportFileSizeBytes)
+        {
+            await JavascriptRuntime.InvokeVoidAsync(
+                "alert", "Файл больше 5 МБ — это не анкета героя, импорт отменён.");
+            return;
+        }
+
         try
         {
-            // Чтение входит в try намеренно: превышение лимита размера выясняется
-            // только во время чтения потока и прилетает как IOException
-            using var importStreamReader = new StreamReader(
-                fileChangeEventArgs.File.OpenReadStream(maximumImportFileSizeBytes));
-            var importedJson = await importStreamReader.ReadToEndAsync();
+            await using var importStream = fileChangeEventArgs.File.OpenReadStream(maximumImportFileSizeBytes);
+            var importedProfile = await System.Text.Json.JsonSerializer.DeserializeAsync(
+                importStream, CharlaiuJsonContext.Default.CharacterProfile);
 
-            var importedProfile = System.Text.Json.JsonSerializer.Deserialize(
-                importedJson, CharlaiuJsonContext.Default.CharacterProfile);
-            if (importedProfile is null) { return; }
+            if (!CharacterProfileImportPolicy.TryPrepareAsNew(importedProfile, out var importErrorMessage))
+            {
+                await JavascriptRuntime.InvokeVoidAsync("alert", importErrorMessage);
+                return;
+            }
 
-            // Новый идентификатор защищает от конфликта с уже существующим героем
-            importedProfile.Identifier = Guid.CreateVersion7();
             _allCharacterProfiles.Add(importedProfile);
             _selectedCharacterProfile = importedProfile;
             await PersistChangesAsync();
@@ -929,7 +942,7 @@
         catch (IOException)
         {
             await JavascriptRuntime.InvokeVoidAsync(
-                "alert", "Файл больше 5 МБ — это не анкета героя, импорт отменён.");
+                "alert", "Не удалось прочитать файл — импорт отменён.");
         }
     }
 }

@@ -9,7 +9,13 @@ public sealed class BrowserFileDownloadService(IJSRuntime javascriptRuntime)
     /// <summary>Передаёт текстовое содержимое браузеру как скачиваемый файл.</summary>
     public async Task DownloadTextFileAsync(string fileName, string contentType, string textContent)
     {
-        var contentAsBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(textContent));
-        await javascriptRuntime.InvokeVoidAsync("charlaiuInterop.downloadFile", fileName, contentType, contentAsBase64);
+        var contentBytes = Encoding.UTF8.GetBytes(textContent);
+        await using var contentStream = new MemoryStream(contentBytes, writable: false);
+        using var streamReference = new DotNetStreamReference(contentStream);
+
+        // Поток не раздувается base64 на треть и не создаёт в JavaScript
+        // промежуточную бинарную строку размером со весь экспорт.
+        await javascriptRuntime.InvokeVoidAsync(
+            "charlaiuInterop.downloadFile", fileName, contentType, streamReference);
     }
 }

@@ -35,9 +35,19 @@ public static class IconCatalog
     /// <summary>Иконки тех эмодзи, что встречались в старых сохранениях.</summary>
     private static readonly IReadOnlyDictionary<string, string> LegacyEmojiToIconName = new Dictionary<string, string>
     {
-        ["⚓"] = "description", ["👤"] = "person", ["🎭"] = "mood", ["💭"] = "cloud",
-        ["❤️"] = "favorite", ["🗳"] = "public", ["🗣"] = "mic", ["👥"] = "group",
-        ["🎬"] = "flag", ["🌊"] = "sailing", ["📝"] = "notes", ["✦"] = "star", ["🚂"] = "bolt"
+        ["⚓"] = "description",
+        ["👤"] = "person",
+        ["🎭"] = "mood",
+        ["💭"] = "cloud",
+        ["❤️"] = "favorite",
+        ["🗳"] = "public",
+        ["🗣"] = "mic",
+        ["👥"] = "group",
+        ["🎬"] = "flag",
+        ["🌊"] = "sailing",
+        ["📝"] = "notes",
+        ["✦"] = "star",
+        ["🚂"] = "bolt"
     };
 
     /// <summary>

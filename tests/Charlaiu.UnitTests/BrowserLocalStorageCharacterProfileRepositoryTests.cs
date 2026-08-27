@@ -61,6 +61,19 @@ public sealed class BrowserLocalStorageCharacterProfileRepositoryTests
     }
 
     [Fact]
+    public async Task SaveProfileAsync_ПовторноеСохранение_НеПеречитываетУказатель()
+    {
+        var profile = DefaultQuestionnaireSchemaFactory.CreateCharacterProfile("Мири");
+        await _repositoryUnderTest.SaveProfileAsync(profile);
+        var readsBeforeEdit = _browserStorage.ReadOperationCount;
+
+        profile.Sections[0].Fields[0].PrimaryValue = "Изменение";
+        await _repositoryUnderTest.SaveProfileAsync(profile);
+
+        Assert.Equal(readsBeforeEdit, _browserStorage.ReadOperationCount);
+    }
+
+    [Fact]
     public async Task LoadAllProfilesAsync_СохранённыеАнкеты_ЧитаютсяВПорядкеДобавления()
     {
         var firstProfile = DefaultQuestionnaireSchemaFactory.CreateCharacterProfile("Мири");
@@ -85,8 +98,10 @@ public sealed class BrowserLocalStorageCharacterProfileRepositoryTests
                 DefaultQuestionnaireSchemaFactory.CreateCharacterProfile($"Герой {profileNumber}"));
         }
 
+        // Новый scoped-репозиторий моделирует холодный запуск приложения.
+        var coldRepository = new BrowserLocalStorageCharacterProfileRepository(_browserStorage);
         var readsBeforeLoad = _browserStorage.ReadOperationCount;
-        var loadedProfiles = await _repositoryUnderTest.LoadAllProfilesAsync();
+        var loadedProfiles = await coldRepository.LoadAllProfilesAsync();
 
         Assert.Equal(20, loadedProfiles.Count);
         Assert.Equal(2, _browserStorage.ReadOperationCount - readsBeforeLoad);

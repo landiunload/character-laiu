@@ -27,10 +27,14 @@ public sealed class BrowserLocalStorageCharacterProfileRepository(IJSRuntime jav
     /// <summary>Ключ первой версии формата: все анкеты одним массивом.</summary>
     private const string LegacyAllProfilesStorageKey = "charlaiu.characterProfiles";
 
+    // Репозиторий имеет scoped lifetime и переживает все операции страницы.
+    // Кеш убирает чтение неизменного указателя из горячего пути автосохранения.
+    private List<Guid>? _cachedProfileIdentifiers;
+
     /// <inheritdoc />
     public async Task<List<CharacterProfile>> LoadAllProfilesAsync()
     {
-        var profileIdentifiers = await ReadIndexAsync();
+        var profileIdentifiers = await GetIndexAsync();
 
         // Указателя нет — либо сохранений нет вовсе, либо они в старом формате
         if (profileIdentifiers.Count == 0)
@@ -69,21 +73,25 @@ public sealed class BrowserLocalStorageCharacterProfileRepository(IJSRuntime jav
 
         // Указатель трогаем, только когда состав действительно поменялся: на
         // горячем пути (правка существующей анкеты) это была бы лишняя запись
-        var profileIdentifiers = await ReadIndexAsync();
+        var profileIdentifiers = await GetIndexAsync();
         if (!profileIdentifiers.Contains(characterProfile.Identifier))
         {
-            profileIdentifiers.Add(characterProfile.Identifier);
-            await WriteIndexAsync(profileIdentifiers);
+            var updatedIdentifiers = new List<Guid>(profileIdentifiers.Count + 1);
+            updatedIdentifiers.AddRange(profileIdentifiers);
+            updatedIdentifiers.Add(characterProfile.Identifier);
+            await WriteIndexAsync(updatedIdentifiers);
         }
     }
 
     /// <inheritdoc />
     public async Task RemoveProfileAsync(Guid profileIdentifier)
     {
-        var profileIdentifiers = await ReadIndexAsync();
-        if (profileIdentifiers.Remove(profileIdentifier))
+        var profileIdentifiers = await GetIndexAsync();
+        if (profileIdentifiers.Contains(profileIdentifier))
         {
-            await WriteIndexAsync(profileIdentifiers);
+            var updatedIdentifiers = new List<Guid>(profileIdentifiers);
+            updatedIdentifiers.Remove(profileIdentifier);
+            await WriteIndexAsync(updatedIdentifiers);
         }
 
         await javascriptRuntime.InvokeVoidAsync(
@@ -134,7 +142,13 @@ public sealed class BrowserLocalStorageCharacterProfileRepository(IJSRuntime jav
     private static string StorageKeyOf(Guid profileIdentifier) =>
         ProfileStorageKeyPrefix + profileIdentifier;
 
-    private async Task<List<Guid>> ReadIndexAsync()
+    private async Task<List<Guid>> GetIndexAsync()
+    {
+        _cachedProfileIdentifiers ??= await ReadIndexFromStorageAsync();
+        return _cachedProfileIdentifiers;
+    }
+
+    private async Task<List<Guid>> ReadIndexFromStorageAsync()
     {
         var indexJson = await javascriptRuntime.InvokeAsync<string?>(
             "localStorage.getItem", IndexStorageKey);
@@ -159,6 +173,7 @@ public sealed class BrowserLocalStorageCharacterProfileRepository(IJSRuntime jav
         var indexJson = JsonSerializer.Serialize(
             profileIdentifiers, CharlaiuJsonContext.Default.ListGuid);
         await javascriptRuntime.InvokeVoidAsync("localStorage.setItem", IndexStorageKey, indexJson);
+        _cachedProfileIdentifiers = profileIdentifiers;
     }
 
     private static CharacterProfile? ParseProfile(string? profileJson)

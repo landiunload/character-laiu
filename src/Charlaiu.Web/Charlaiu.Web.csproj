@@ -3,11 +3,6 @@
   <!-- Клиентское приложение Blazor WebAssembly: весь код выполняется в браузере,
        сервер не нужен — как и в исходной версии на JavaScript -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-
     <!-- Приложению не нужны данные ICU: даты нигде не выводятся, числа форматируются
          через InvariantCulture, сравнение подписей связей порядковое, а сортировка
          категорий задана StringComparer.Ordinal явно. Отказ от ICU убирает из
@@ -16,8 +11,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.10" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.10" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
