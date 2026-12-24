@@ -55,7 +55,7 @@ tests/Charlaiu.UnitTests/
 
 ## Разработка
 
-Нужен стабильный .NET SDK `10.0.400` или совместимый patch той же feature band.
+Нужен стабильный .NET SDK `10.0.405` или совместимый patch той же feature band.
 
 ```bash
 dotnet restore
